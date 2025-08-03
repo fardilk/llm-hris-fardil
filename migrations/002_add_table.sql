@@ -1,0 +1,7 @@
+-- Example: Add a new table in a future migration
+-- CREATE TABLE absensi (
+--   id SERIAL PRIMARY KEY,
+--   employee_id INT REFERENCES employees(id),
+--   tanggal DATE NOT NULL,
+--   status VARCHAR(20) NOT NULL
+-- );

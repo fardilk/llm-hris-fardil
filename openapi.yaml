@@ -1,0 +1,365 @@
+openapi: 3.0.0
+info:
+  title: LLM HRIS Fardil API
+  version: 1.0.0
+  description: API documentation for the HRIS backend
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/employees:
+    get:
+      summary: Get all employees or a single employee by id
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: false
+          description: Employee ID
+      responses:
+        '200':
+          description: List of employees or single employee
+    post:
+      summary: Create a new employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Employee'
+      responses:
+        '201':
+          description: Employee created
+    put:
+      summary: Update an employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Employee'
+      responses:
+        '200':
+          description: Employee updated
+    delete:
+      summary: Delete an employee
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: Employee ID
+      responses:
+        '200':
+          description: Employee deleted
+  /api/departments:
+    get:
+      summary: Get all departments or a single department by id
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: false
+          description: Department ID
+      responses:
+        '200':
+          description: List of departments or single department
+    post:
+      summary: Create a new department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Department'
+      responses:
+        '201':
+          description: Department created
+    put:
+      summary: Update a department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Department'
+      responses:
+        '200':
+          description: Department updated
+    delete:
+      summary: Delete a department
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: Department ID
+      responses:
+        '200':
+          description: Department deleted
+  /api/positions:
+    get:
+      summary: Get all positions or a single position by id
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: false
+          description: Position ID
+      responses:
+        '200':
+          description: List of positions or single position
+    post:
+      summary: Create a new position
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Position'
+      responses:
+        '201':
+          description: Position created
+    put:
+      summary: Update a position
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Position'
+      responses:
+        '200':
+          description: Position updated
+    delete:
+      summary: Delete a position
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: Position ID
+      responses:
+        '200':
+          description: Position deleted
+  /api/clients:
+    get:
+      summary: Get all clients or a single client by id
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: false
+          description: Client ID
+      responses:
+        '200':
+          description: List of clients or single client
+    post:
+      summary: Create a new client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Client'
+      responses:
+        '201':
+          description: Client created
+    put:
+      summary: Update a client
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Client'
+      responses:
+        '200':
+          description: Client updated
+    delete:
+      summary: Delete a client
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: Client ID
+      responses:
+        '200':
+          description: Client deleted
+  /api/projects:
+    get:
+      summary: Get all projects or a single project by id
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: false
+          description: Project ID
+      responses:
+        '200':
+          description: List of projects or single project
+    post:
+      summary: Create a new project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Project'
+      responses:
+        '201':
+          description: Project created
+    put:
+      summary: Update a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Project'
+      responses:
+        '200':
+          description: Project updated
+    delete:
+      summary: Delete a project
+      parameters:
+        - in: query
+          name: id
+          schema:
+            type: integer
+          required: true
+          description: Project ID
+      responses:
+        '200':
+          description: Project deleted
+  /api/employee_projects:
+    get:
+      summary: Get all employee_projects or a single employee_project by employee_id and project_id
+      parameters:
+        - in: query
+          name: employee_id
+          schema:
+            type: integer
+          required: false
+          description: Employee ID
+        - in: query
+          name: project_id
+          schema:
+            type: integer
+          required: false
+          description: Project ID
+      responses:
+        '200':
+          description: List of employee_projects or single employee_project
+    post:
+      summary: Create a new employee_project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeProject'
+      responses:
+        '201':
+          description: EmployeeProject created
+    put:
+      summary: Update an employee_project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeProjectUpdate'
+      responses:
+        '200':
+          description: EmployeeProject updated
+    delete:
+      summary: Delete an employee_project
+      parameters:
+        - in: query
+          name: employee_id
+          schema:
+            type: integer
+          required: true
+          description: Employee ID
+        - in: query
+          name: project_id
+          schema:
+            type: integer
+          required: true
+          description: Project ID
+      responses:
+        '200':
+          description: EmployeeProject deleted
+components:
+  schemas:
+    Employee:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        age:
+          type: integer
+        department_id:
+          type: integer
+        position_id:
+          type: integer
+        client_id:
+          type: integer
+    Department:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    Position:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    Client:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    Project:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        client_id:
+          type: integer
+    EmployeeProject:
+      type: object
+      properties:
+        employee_id:
+          type: integer
+        project_id:
+          type: integer
+    EmployeeProjectUpdate:
+      type: object
+      properties:
+        employee_id:
+          type: integer
+        old_project_id:
+          type: integer
+        new_project_id:
+          type: integer
