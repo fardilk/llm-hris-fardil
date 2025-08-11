@@ -123,3 +123,31 @@ func SeedAll() error {
 	}
 	return nil
 }
+
+// NormalizeEmployeeNames cleans up existing employee names that accidentally include
+// trailing phrases like "sebagai ...", "di departemen ...", or "untuk klien ...".
+// This uses PostgreSQL regex to strip those suffixes case-insensitively.
+func NormalizeEmployeeNames() error {
+	_, err := DB.Exec(`
+		UPDATE employees
+		SET name = trim(
+			BOTH ' '
+			FROM regexp_replace(
+				regexp_replace(
+					regexp_replace(name,
+						'(?i)\\s+sebagai.*$',
+						'',
+						'g'
+					),
+					'(?i)\\s+di\\s+departemen.*$',
+					'',
+					'g'
+				),
+				'(?i)\\s+untuk\\s+(klien|client).*$',
+				'',
+				'g'
+			)
+		);
+	`)
+	return err
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -200,6 +201,63 @@ func main() {
 		}
 	}))
 
+	// Duty assignments endpoints
+	http.HandleFunc("/api/duty_assignments", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet:
+			handler.GetDutyAssignmentsByEmployeeHandler(w, r)
+		case http.MethodPost:
+			handler.CreateDutyAssignmentHandler(w, r)
+		case http.MethodDelete:
+			handler.DeleteDutyAssignmentHandler(w, r)
+		default:
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		}
+	}))
+
+	// Admin endpoint to normalize existing employee names
+	http.HandleFunc("/api/migrate/normalize-employee-names", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if err := db.NormalizeEmployeeNames(); err != nil {
+			http.Error(w, "Failed to normalize names: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("Employee names normalized"))
+	}))
+
+	// Admin endpoint to ensure duty_assignments table/constraints exist
+	http.HandleFunc("/api/migrate/duty_assignments", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if err := db.EnsureDutyAssignments(); err != nil {
+			http.Error(w, "Failed to create duty_assignments: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte("duty_assignments ensured"))
+	}))
+
+	// Admin endpoint to seed duty_assignments randomly
+	http.HandleFunc("/api/migrate/duty_assignments/seed", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		assigned, available, err := db.SeedDutyAssignmentsRandom(0.5)
+		if err != nil {
+			http.Error(w, "Failed to seed duty_assignments: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(fmt.Sprintf("Seeded duty_assignments -> assigned: %d, available: %d", assigned, available)))
+	}))
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8000"
@@ -207,5 +265,3 @@ func main() {
 	log.Printf("Server running on port %s", port)
 	log.Fatal(http.ListenAndServe(":"+port, nil))
 }
-
-

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -63,7 +64,12 @@ func HandleLLMPrompt(w http.ResponseWriter, r *http.Request) {
 				state["count"] = fmt.Sprintf("%d", count)
 			}
 		case "ask_nama":
-			state["nama"] = strings.TrimSpace(req.Prompt)
+			// Sanitize to ensure only the name is stored
+			if extracted := prompt.ExtractEmployeeName(req.Prompt); extracted != "" {
+				state["nama"] = extracted
+			} else {
+				state["nama"] = prompt.SanitizeName(strings.TrimSpace(req.Prompt))
+			}
 		case "ask_posisi":
 			state["posisi"] = strings.TrimSpace(req.Prompt)
 		case "ask_dept":
@@ -84,14 +90,26 @@ func HandleLLMPrompt(w http.ResponseWriter, r *http.Request) {
 					state["nama"] = name
 				}
 			}
-			if state["posisi"] == "" && strings.Contains(strings.ToLower(req.Prompt), "posisi") {
-				state["posisi"] = strings.TrimSpace(req.Prompt)
+			if state["posisi"] == "" {
+				if p := prompt.ExtractPosition(req.Prompt); p != "" {
+					state["posisi"] = p
+				} else if strings.Contains(strings.ToLower(req.Prompt), "posisi") {
+					state["posisi"] = strings.TrimSpace(req.Prompt)
+				}
 			}
-			if state["departemen"] == "" && strings.Contains(strings.ToLower(req.Prompt), "departemen") {
-				state["departemen"] = strings.TrimSpace(req.Prompt)
+			if state["departemen"] == "" {
+				if d := prompt.ExtractDepartment(req.Prompt); d != "" {
+					state["departemen"] = d
+				} else if strings.Contains(strings.ToLower(req.Prompt), "departemen") {
+					state["departemen"] = strings.TrimSpace(req.Prompt)
+				}
 			}
-			if state["client"] == "" && strings.Contains(strings.ToLower(req.Prompt), "client") {
-				state["client"] = strings.TrimSpace(req.Prompt)
+			if state["client"] == "" {
+				if c := prompt.ExtractClient(req.Prompt); c != "" {
+					state["client"] = c
+				} else if strings.Contains(strings.ToLower(req.Prompt), "client") {
+					state["client"] = strings.TrimSpace(req.Prompt)
+				}
 			}
 		}
 
@@ -144,14 +162,16 @@ func HandleLLMPrompt(w http.ResponseWriter, r *http.Request) {
 		}
 
 		// All fields present, validate each before DB update
-		dept, derr := db.GetDepartmentByName(state["departemen"])
+		deptName := prompt.NormalizeDepartmentName(state["departemen"])
+		dept, derr := db.GetDepartmentByName(deptName)
 		if derr != nil || dept.ID == 0 {
 			state["departemen"] = "" // clear invalid
 			state["last_step"] = "ask_dept"
 			writeJSON(w, map[string]interface{}{"response": "Departemen tidak ditemukan. Mohon masukkan nama departemen yang valid.", "step": "ask_dept", "missing": []string{"departemen"}})
 			return
 		}
-		pos, perr := db.GetPositionByName(state["posisi"])
+		posName := prompt.NormalizePositionName(state["posisi"])
+		pos, perr := db.GetPositionByName(posName)
 		if perr != nil || pos.ID == 0 {
 			state["posisi"] = "" // clear invalid
 			state["last_step"] = "ask_posisi"
@@ -166,8 +186,12 @@ func HandleLLMPrompt(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		// All valid, now update DB
+		cleanName := prompt.SanitizeName(state["nama"]) // final guard
+		if cleanName == "" {
+			cleanName = state["nama"]
+		}
 		emp := models.Employee{
-			Name:         state["nama"],
+			Name:         cleanName,
 			DepartmentID: dept.ID,
 			PositionID:   pos.ID,
 			ClientID:     client.ID,
@@ -178,6 +202,58 @@ func HandleLLMPrompt(w http.ResponseWriter, r *http.Request) {
 		}
 		resp := "Berhasil! Karyawan " + emp.Name + " telah ditambahkan sebagai " + pos.Name + " di departemen " + dept.Name + " untuk klien " + client.Name + "."
 		// Reset state
+		convState.Lock()
+		delete(convState.m, userID)
+		convState.Unlock()
+		writeJSON(w, map[string]interface{}{"response": resp, "step": "done", "missing": []string{}})
+		return
+	}
+
+	// Add agentic orchestration for DutyAssignment
+	if prompt.ShouldTriggerEndpoint(req.Prompt) == "/api/duty_assignments" {
+		// Extract fields
+		employeeName := prompt.ExtractEmployeeName(req.Prompt)
+		agenda := prompt.ExtractAgenda(req.Prompt)
+		startDate, endDate := prompt.ExtractDateRange(req.Prompt)
+
+		missing := []string{}
+		if employeeName == "" {
+			missing = append(missing, "employee_name")
+		}
+		if agenda == "" {
+			missing = append(missing, "agenda")
+		}
+		if startDate == "" {
+			missing = append(missing, "start_date")
+		}
+		// endDate can be empty (defaults to startDate)
+
+		if len(missing) > 0 {
+			writeJSON(w, map[string]interface{}{"response": "Missing fields: " + strings.Join(missing, ", "), "missing": missing})
+			return
+		}
+
+		// Lookup employee
+		emp, err := db.GetEmployeeByName(employeeName)
+		if err != nil || emp.ID == 0 {
+			writeJSON(w, map[string]interface{}{"response": "Employee not found: " + employeeName, "missing": []string{"employee_name"}})
+			return
+		}
+		// Use employee's client_id
+		clientID := emp.ClientID
+
+		// Create assignment
+		isUnavailable := 1 // always unavailable for agentic prompt
+		err = db.CreateDutyAssignment(emp.ID, sql.NullInt32{Int32: int32(clientID), Valid: true}, agenda, startDate, endDate, isUnavailable)
+		if err != nil {
+			writeJSON(w, map[string]interface{}{"response": "Failed to create duty assignment: " + err.Error(), "missing": []string{}})
+			return
+		}
+		resp := "Berhasil! Penugasan untuk " + emp.Name + " dengan agenda '" + agenda + "' pada " + startDate
+		if endDate != "" {
+			resp += " s/d " + endDate
+		}
+		resp += " telah dibuat."
 		convState.Lock()
 		delete(convState.m, userID)
 		convState.Unlock()
