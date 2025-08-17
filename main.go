@@ -251,12 +251,23 @@ func main() {
 		}
 		assigned, available, err := db.SeedDutyAssignmentsRandom(0.5)
 		if err != nil {
-			http.Error(w, "Failed to seed duty_assignments: "+err.Error(), http.StatusInternalServerError)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusInternalServerError)
+			fmt.Fprintf(w, `{"error": "Failed to seed duty_assignments", "details": %q}`, err.Error())
 			return
 		}
+		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(fmt.Sprintf("Seeded duty_assignments -> assigned: %d, available: %d", assigned, available)))
+		fmt.Fprintf(w, `{"assigned": %d, "available": %d}`, assigned, available)
 	}))
+
+	// Availability and reports endpoints
+	http.HandleFunc("/api/availability", enableCORS(handler.GetAvailabilityHandler))
+	http.HandleFunc("/api/availability/summary", enableCORS(handler.GetAvailabilitySummaryHandler))
+	http.HandleFunc("/api/reports/client-visits", enableCORS(handler.GetClientVisitsHandler))
+	http.HandleFunc("/api/reports/employees-per-client", enableCORS(handler.GetEmployeesPerClientReport))
+	http.HandleFunc("/api/reports/unavailable", enableCORS(handler.GetUnavailableEmployees))
+	http.HandleFunc("/api/reports/reavailability", enableCORS(handler.GetReavailability))
 
 	port := os.Getenv("PORT")
 	if port == "" {

@@ -1,6 +1,11 @@
 package db
 
-import "github.com/fardilk/llm-hris-fardil/models"
+import (
+	"errors"
+	"strings"
+
+	"github.com/fardilk/llm-hris-fardil/models"
+)
 
 // SeedClients seeds the clients table with 5 clients
 func SeedClients() error {
@@ -61,7 +66,7 @@ func SeedEmployees() error {
 
 // CreateEmployee inserts a new employee into the database
 func CreateEmployee(emp models.Employee) error {
-	_, err := DB.Exec(`INSERT INTO employees (name, age, department_id, position_id, client_id) VALUES ($1, $2, $3, $4, $5)`,
+	_, err := ExecWithLog(`INSERT INTO employees (name, age, department_id, position_id, client_id) VALUES ($1, $2, $3, $4, $5)`,
 		emp.Name, emp.Age, emp.DepartmentID, emp.PositionID, emp.ClientID)
 	return err
 }
@@ -69,27 +74,27 @@ func CreateEmployee(emp models.Employee) error {
 // GetEmployeeByID retrieves an employee by ID
 func GetEmployeeByID(id int) (models.Employee, error) {
 	var emp models.Employee
-	err := DB.QueryRow(`SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1`, id).
+	err := QueryRowWithLog(`SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1`, id).
 		Scan(&emp.ID, &emp.Name, &emp.Age, &emp.DepartmentID, &emp.PositionID, &emp.ClientID)
 	return emp, err
 }
 
 // UpdateEmployee updates an employee's details
 func UpdateEmployee(emp models.Employee) error {
-	_, err := DB.Exec(`UPDATE employees SET name = $1, age = $2, department_id = $3, position_id = $4, client_id = $5 WHERE id = $6`,
+	_, err := ExecWithLog(`UPDATE employees SET name = $1, age = $2, department_id = $3, position_id = $4, client_id = $5 WHERE id = $6`,
 		emp.Name, emp.Age, emp.DepartmentID, emp.PositionID, emp.ClientID, emp.ID)
 	return err
 }
 
 // DeleteEmployee deletes an employee by ID
 func DeleteEmployee(id int) error {
-	_, err := DB.Exec("DELETE FROM employees WHERE id = $1", id)
+	_, err := ExecWithLog("DELETE FROM employees WHERE id = $1", id)
 	return err
 }
 
 // GetAllEmployees returns all employees from the database
 func GetAllEmployees() ([]models.Employee, error) {
-	rows, err := DB.Query("SELECT id, name, age, department_id, position_id, client_id FROM employees")
+	rows, err := QueryWithLog("SELECT id, name, age, department_id, position_id, client_id FROM employees")
 	if err != nil {
 		return nil, err
 	}
@@ -105,6 +110,79 @@ func GetAllEmployees() ([]models.Employee, error) {
 		employees = append(employees, emp)
 	}
 	return employees, nil
+}
+
+// GetEmployeeCount returns the total number of employees
+func GetEmployeeCount() (int, error) {
+	var n int
+	err := DB.QueryRow(`SELECT COUNT(*) FROM employees`).Scan(&n)
+	return n, err
+}
+
+// GetEmployeesFiltered returns employees filtered by optional position/department/client names
+func GetEmployeesFiltered(positionName, departmentName, clientName string) ([]models.Employee, error) {
+	// Build dynamic WHERE using resolved IDs when provided
+	where := []string{}
+	args := []interface{}{}
+	argi := 1
+	if strings.TrimSpace(positionName) != "" {
+		pos, _ := GetPositionByName(positionName)
+		if pos.ID > 0 {
+			where = append(where, "position_id = $"+itoa(argi))
+			args = append(args, pos.ID)
+			argi++
+		}
+	}
+	if strings.TrimSpace(departmentName) != "" {
+		dep, _ := GetDepartmentByName(departmentName)
+		if dep.ID > 0 {
+			where = append(where, "department_id = $"+itoa(argi))
+			args = append(args, dep.ID)
+			argi++
+		}
+	}
+	if strings.TrimSpace(clientName) != "" {
+		cli, _ := GetClientByName(clientName)
+		if cli.ID > 0 {
+			where = append(where, "client_id = $"+itoa(argi))
+			args = append(args, cli.ID)
+			argi++
+		}
+	}
+	q := "SELECT id, name, age, department_id, position_id, client_id FROM employees"
+	if len(where) > 0 {
+		q += " WHERE " + strings.Join(where, " AND ")
+	}
+	q += " ORDER BY id"
+	rows, err := QueryWithLog(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var employees []models.Employee
+	for rows.Next() {
+		var emp models.Employee
+		if err := rows.Scan(&emp.ID, &emp.Name, &emp.Age, &emp.DepartmentID, &emp.PositionID, &emp.ClientID); err != nil {
+			return nil, err
+		}
+		employees = append(employees, emp)
+	}
+	return employees, nil
+}
+
+// itoa is a small helper to format integers without importing strconv repeatedly here
+func itoa(n int) string {
+	var b [20]byte
+	i := len(b)
+	if n == 0 {
+		return "0"
+	}
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
 }
 
 // SeedAll seeds all related tables in order
@@ -150,4 +228,24 @@ func NormalizeEmployeeNames() error {
 		);
 	`)
 	return err
+}
+
+// FindEmployeeByNameFuzzy uses pg_trgm similarity to find the closest employee by name
+func FindEmployeeByNameFuzzy(name string) (models.Employee, float64, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return models.Employee{}, 0, errors.New("empty name")
+	}
+	row := DB.QueryRow(`
+		SELECT id, name, age, department_id, position_id, client_id, similarity(name, $1) AS sim
+		FROM employees
+		ORDER BY name <-> $1
+		LIMIT 1
+	`, name)
+	var emp models.Employee
+	var sim float64
+	if err := row.Scan(&emp.ID, &emp.Name, &emp.Age, &emp.DepartmentID, &emp.PositionID, &emp.ClientID, &sim); err != nil {
+		return models.Employee{}, 0, err
+	}
+	return emp, sim, nil
 }

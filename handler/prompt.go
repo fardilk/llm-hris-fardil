@@ -3,6 +3,8 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+
+	"github.com/fardilk/llm-hris-fardil/llm"
 )
 
 type PromptRequest struct {
@@ -25,8 +27,14 @@ func HandlePrompt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Integrate OpenAI and DB logic here
-	resp := PromptResponse{Message: "Received prompt: " + req.Prompt}
+	// Simple proxy to OpenAI in Bahasa Indonesia for compatibility
+	msg, err := llm.CallOpenAI(req.Prompt, llm.BahasaIndonesia)
+	if err != nil {
+		w.WriteHeader(http.StatusBadGateway)
+		_ = json.NewEncoder(w).Encode(PromptResponse{Message: "Gagal menghubungi OpenAI: " + err.Error()})
+		return
+	}
+	resp := PromptResponse{Message: msg}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)
 }

@@ -24,6 +24,10 @@ func InitDB() {
 	if err := ensureDutyAssignmentsSchema(); err != nil {
 		log.Fatal(err)
 	}
+	// Ensure pg_trgm for fuzzy matching
+	if err := ensurePgTrgm(); err != nil {
+		log.Fatal(err)
+	}
 }
 
 func InsertEmployee(emp models.Employee) error {
@@ -82,6 +86,18 @@ func ensureDutyAssignmentsSchema() error {
 	}
 	// Helpful index
 	if _, err := DB.Exec(`CREATE INDEX IF NOT EXISTS idx_duty_assignments_employee_date ON duty_assignments (employee_id, start_date, end_date);`); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ensurePgTrgm enables trigram extension for fuzzy search
+func ensurePgTrgm() error {
+	if _, err := DB.Exec(`CREATE EXTENSION IF NOT EXISTS pg_trgm;`); err != nil {
+		return err
+	}
+	// Create GIN trigram index on employees.name for faster similarity lookups
+	if _, err := DB.Exec(`CREATE INDEX IF NOT EXISTS idx_employees_name_trgm ON employees USING GIN (name gin_trgm_ops);`); err != nil {
 		return err
 	}
 	return nil

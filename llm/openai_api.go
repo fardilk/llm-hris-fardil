@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -43,7 +44,7 @@ func CallOpenAI(prompt string, lang ...Language) (string, error) {
 	if len(lang) > 0 {
 		language = lang[0]
 	}
-	systemPrompt := "Jawablah semua pertanyaan dalam Bahasa Indonesia, apapun pertanyaannya, termasuk sapaan, kata tunggal, atau pertanyaan dalam bahasa lain. Selalu balas dalam Bahasa Indonesia, jangan pernah gunakan bahasa lain. Jika pertanyaan sangat singkat atau hanya sapaan, tetap balas dalam Bahasa Indonesia."
+	systemPrompt := "Jawablah semua pertanyaan dalam Bahasa Indonesia, apapun pertanyaannya, termasuk sapaan, kata tunggal, atau pertanyaan dalam bahasa lain. Selalu balas dalam Bahasa Indonesia, jangan pernah gunakan bahasa lain. Jika pertanyaan sangat singkat atau hanya sapaan, tetap balas dalam Bahasa Indonesia. Jika pengguna menulis 'konfirmasi: ya/tidak' dalam prompt, anggap itu sebagai keputusan final."
 	if language == English {
 		systemPrompt = "Please answer all questions in English, no matter what language or how short the question is. Never use any language other than English. If the question is a greeting or a single word, still reply in English."
 	}
@@ -72,6 +73,13 @@ func CallOpenAI(prompt string, lang ...Language) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Log request without API key (safe payload)
+	func() {
+		// Avoid logging very long prompts in prod; here it's fine for debug
+		if len(b) > 0 {
+			log.Printf("[OPENAI REQ] %s", string(b))
+		}
+	}()
 	req, err := http.NewRequest("POST", "https://api.openai.com/v1/chat/completions", bytes.NewBuffer(b))
 	if err != nil {
 		return "", err
@@ -94,6 +102,7 @@ func CallOpenAI(prompt string, lang ...Language) (string, error) {
 	// Read the raw response body for debugging
 	rawBody := new(bytes.Buffer)
 	rawBody.ReadFrom(resp.Body)
+	log.Printf("[OPENAI RESP] %s", rawBody.String())
 	// Decode from rawBody
 	if err := json.Unmarshal(rawBody.Bytes(), &openaiResp); err != nil {
 		return "", err
@@ -101,6 +110,51 @@ func CallOpenAI(prompt string, lang ...Language) (string, error) {
 	if len(openaiResp.Choices) == 0 {
 		// Return the raw response for debugging
 		return "", errors.New("no choices returned from OpenAI. Raw response: " + rawBody.String())
+	}
+	return openaiResp.Choices[0].Message.Content, nil
+}
+
+// CallOpenAIWithSystem allows a custom system prompt and raw user prompt; returns assistant content.
+func CallOpenAIWithSystem(systemPrompt, userPrompt string) (string, error) {
+	apiKey := os.Getenv("OPENAI_API_KEY")
+	if apiKey == "" {
+		return "", errors.New("OPENAI_API_KEY not set")
+	}
+	requestBody := OpenAIRequest{
+		Model: "gpt-3.5-turbo",
+		Messages: []Message{
+			{Role: "system", Content: systemPrompt},
+			{Role: "user", Content: userPrompt},
+		},
+	}
+	b, err := json.Marshal(requestBody)
+	if err != nil {
+		return "", err
+	}
+	req, err := http.NewRequest("POST", "https://api.openai.com/v1/chat/completions", bytes.NewBuffer(b))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	if orgID := os.Getenv("OPENAI_ORG_ID"); orgID != "" {
+		req.Header.Set("OpenAI-Organization", orgID)
+	}
+	client := &http.Client{}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var openaiResp OpenAIResponse
+	rawBody := new(bytes.Buffer)
+	rawBody.ReadFrom(resp.Body)
+	log.Printf("[OPENAI RESP] %s", rawBody.String())
+	if err := json.Unmarshal(rawBody.Bytes(), &openaiResp); err != nil {
+		return "", err
+	}
+	if len(openaiResp.Choices) == 0 {
+		return "", errors.New("no choices returned from OpenAI")
 	}
 	return openaiResp.Choices[0].Message.Content, nil
 }

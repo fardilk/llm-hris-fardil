@@ -40,7 +40,17 @@ func GetEmployeeHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func GetAllEmployeesHandler(w http.ResponseWriter, r *http.Request) {
-	emps, err := db.GetAllEmployees()
+	// Optional filters: position, department, client (by name)
+	pos := r.URL.Query().Get("position")
+	dept := r.URL.Query().Get("department")
+	cli := r.URL.Query().Get("client")
+	var emps []models.Employee
+	var err error
+	if pos != "" || dept != "" || cli != "" {
+		emps, err = db.GetEmployeesFiltered(pos, dept, cli)
+	} else {
+		emps, err = db.GetAllEmployees()
+	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

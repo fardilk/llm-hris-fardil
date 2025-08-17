@@ -1,0 +1,14 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "run-server",
+			"type": "shell",
+			"command": "bash",
+			"args": [
+				"-lc",
+				"cd /home/tw-fardil/Documents/Fardil/Project/llm-hris-fardil && PORT=8000 go run . | sed -u '1,5p;6q'"
+			]
+		}
+	]
+}

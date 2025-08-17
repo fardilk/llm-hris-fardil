@@ -1,0 +1,123 @@
+2025/08/17 15:53:14 Server running on port 8000
+2025/08/17 15:53:24 [SQL QUERY] OK  dur=3.364785ms query="\n\t\tSELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable\n\t\tFROM duty_assignments\n\t\tWHERE daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\tORDER BY start_date\n\t" args=[2025-08-17 2025-08-17]
+2025/08/17 15:53:24 [SQL ROW] query="SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1" args=[7]
+2025/08/17 15:53:24 [SQL ROW] query="SELECT id, name FROM clients WHERE id = $1" args=[3]
+2025/08/17 15:56:14 [SQL ROW] query="\n\t\tSELECT COUNT(DISTINCT employee_id) FROM duty_assignments\n\t\tWHERE is_unavailable = TRUE\n\t\tAND daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:14 [SQL QUERY] OK  dur=906.058µs query="SELECT id, name FROM clients" args=[]
+2025/08/17 15:56:14 [SQL QUERY] OK  dur=526.125µs query="SELECT id, name, age, department_id, position_id, client_id FROM employees" args=[]
+2025/08/17 15:56:14 [SQL ROW] query="\n\t\tSELECT COUNT(1) FROM employees e\n\t\tWHERE NOT EXISTS (\n\t\t\tSELECT 1 FROM duty_assignments da\n\t\t\tWHERE da.employee_id = e.id\n\t\t\tAND da.is_unavailable = TRUE\n\t\t\tAND daterange(da.start_date, da.end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\t)\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:14 [SQL QUERY] OK  dur=1.17656ms query="\n\t\tSELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable\n\t\tFROM duty_assignments\n\t\tWHERE daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\tORDER BY start_date\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:45 [SQL ROW] query="\n\t\tSELECT COUNT(DISTINCT employee_id) FROM duty_assignments\n\t\tWHERE is_unavailable = TRUE\n\t\tAND daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:45 [SQL QUERY] OK  dur=646.268µs query="SELECT id, name, age, department_id, position_id, client_id FROM employees" args=[]
+2025/08/17 15:56:45 [SQL ROW] query="\n\t\tSELECT COUNT(1) FROM employees e\n\t\tWHERE NOT EXISTS (\n\t\t\tSELECT 1 FROM duty_assignments da\n\t\t\tWHERE da.employee_id = e.id\n\t\t\tAND da.is_unavailable = TRUE\n\t\t\tAND daterange(da.start_date, da.end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\t)\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:45 [SQL QUERY] OK  dur=1.150252ms query="\n\t\tSELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable\n\t\tFROM duty_assignments\n\t\tWHERE daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\tORDER BY start_date\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:45 [SQL QUERY] OK  dur=11.164591ms query="SELECT id, name FROM clients" args=[]
+2025/08/17 15:56:45 [SQL QUERY] OK  dur=867.338µs query="\n\t\tSELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable\n\t\tFROM duty_assignments\n\t\tWHERE daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\tORDER BY start_date\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:45 [SQL ROW] query="SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1" args=[12]
+2025/08/17 15:56:45 [SQL ROW] query="SELECT id, name FROM clients WHERE id = $1" args=[5]
+2025/08/17 15:56:45 [SQL ROW] query="SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1" args=[6]
+2025/08/17 15:56:45 [SQL ROW] query="SELECT id, name FROM clients WHERE id = $1" args=[2]
+2025/08/17 15:56:56 [SQL ROW] query="\n\t\tSELECT COUNT(DISTINCT employee_id) FROM duty_assignments\n\t\tWHERE is_unavailable = TRUE\n\t\tAND daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:56 [SQL ROW] query="\n\t\tSELECT COUNT(1) FROM employees e\n\t\tWHERE NOT EXISTS (\n\t\t\tSELECT 1 FROM duty_assignments da\n\t\t\tWHERE da.employee_id = e.id\n\t\t\tAND da.is_unavailable = TRUE\n\t\t\tAND daterange(da.start_date, da.end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\t)\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:56 [SQL QUERY] OK  dur=674.18µs query="SELECT id, name, age, department_id, position_id, client_id FROM employees" args=[]
+2025/08/17 15:56:56 [SQL QUERY] OK  dur=12.078243ms query="SELECT id, name FROM clients" args=[]
+2025/08/17 15:56:56 [SQL QUERY] OK  dur=932.991µs query="\n\t\tSELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable\n\t\tFROM duty_assignments\n\t\tWHERE daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\tORDER BY start_date\n\t" args=[2025-08-19 2025-08-19]
+2025/08/17 15:56:56 [SQL ROW] query="SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1" args=[12]
+2025/08/17 15:56:56 [SQL ROW] query="SELECT id, name FROM clients WHERE id = $1" args=[5]
+2025/08/17 15:56:56 [SQL ROW] query="SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1" args=[6]
+2025/08/17 15:56:56 [SQL ROW] query="SELECT id, name FROM clients WHERE id = $1" args=[2]
+2025/08/17 16:14:40 [SQL ROW] query="\n\t\tSELECT COUNT(DISTINCT employee_id) FROM duty_assignments\n\t\tWHERE is_unavailable = TRUE\n\t\tAND daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t" args=[2025-08-17 2025-08-17]
+2025/08/17 16:14:40 [SQL QUERY] OK  dur=205.69µs query="SELECT id, name FROM clients" args=[]
+2025/08/17 16:14:40 [SQL QUERY] OK  dur=275.004µs query="SELECT id, name, age, department_id, position_id, client_id FROM employees" args=[]
+2025/08/17 16:14:40 [SQL ROW] query="\n\t\tSELECT COUNT(1) FROM employees e\n\t\tWHERE NOT EXISTS (\n\t\t\tSELECT 1 FROM duty_assignments da\n\t\t\tWHERE da.employee_id = e.id\n\t\t\tAND da.is_unavailable = TRUE\n\t\t\tAND daterange(da.start_date, da.end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\t)\n\t" args=[2025-08-17 2025-08-17]
+2025/08/17 16:14:40 [SQL ROW] query="\n\t\tSELECT COUNT(DISTINCT employee_id) FROM duty_assignments\n\t\tWHERE is_unavailable = TRUE\n\t\tAND daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t" args=[2025-08-17 2025-08-17]
+2025/08/17 16:14:40 [SQL QUERY] OK  dur=172.074µs query="SELECT id, name, age, department_id, position_id, client_id FROM employees" args=[]
+2025/08/17 16:14:40 [SQL ROW] query="\n\t\tSELECT COUNT(1) FROM employees e\n\t\tWHERE NOT EXISTS (\n\t\t\tSELECT 1 FROM duty_assignments da\n\t\t\tWHERE da.employee_id = e.id\n\t\t\tAND da.is_unavailable = TRUE\n\t\t\tAND daterange(da.start_date, da.end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\t)\n\t" args=[2025-08-17 2025-08-17]
+2025/08/17 16:14:40 [SQL QUERY] OK  dur=4.533033ms query="SELECT id, name FROM clients" args=[]
+2025/08/17 16:14:40 [SQL QUERY] OK  dur=442.349µs query="\n\t\tSELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable\n\t\tFROM duty_assignments\n\t\tWHERE daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\tORDER BY start_date\n\t" args=[2025-08-17 2025-08-17]
+2025/08/17 16:14:40 [SQL ROW] query="SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1" args=[7]
+2025/08/17 16:14:40 [SQL QUERY] OK  dur=303.269µs query="\n\t\tSELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable\n\t\tFROM duty_assignments\n\t\tWHERE daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')\n\t\tORDER BY start_date\n\t" args=[2025-08-17 2025-08-17]
+2025/08/17 16:14:40 [SQL ROW] query="SELECT id, name, age, department_id, position_id, client_id FROM employees WHERE id = $1" args=[7]
+2025/08/17 16:14:40 [SQL ROW] query="SELECT id, name FROM clients WHERE id = $1" args=[3]
+2025/08/17 16:14:40 [SQL ROW] query="SELECT id, name FROM clients WHERE id = $1" args=[3]
+2025/08/17 16:14:48 [SQL QUERY] OK  dur=347.444µs query="SELECT id, name, age, department_id, position_id, client_id FROM employees" args=[]
+2025/08/17 16:14:48 [SQL QUERY] OK  dur=354.929µs query="SELECT id, name FROM departments" args=[]
+2025/08/17 16:14:48 [SQL QUERY] OK  dur=132.287µs query="SELECT id, name FROM clients" args=[]
+2025/08/17 16:14:48 [SQL QUERY] OK  dur=203.756µs query="SELECT id, name, age, department_id, position_id, client_id FROM employees" args=[]
+2025/08/17 16:14:48 [SQL QUERY] OK  dur=160.542µs query="SELECT id, name FROM departments" args=[]
+2025/08/17 16:14:48 [SQL QUERY] OK  dur=211.671µs query="SELECT id, name FROM positions" args=[]
+2025/08/17 16:14:48 [SQL QUERY] OK  dur=1.572262ms query="SELECT id, name FROM clients" args=[]
+2025/08/17 16:14:48 [SQL QUERY] OK  dur=5.586646ms query="SELECT id, name FROM positions" args=[]
+2025/08/17 16:15:52 [OPENAI RESP] {
+  "id": "chatcmpl-C5TmSCSYGvNRaBIbIY3ZohsrpmnSE",
+  "object": "chat.completion",
+  "created": 1755422152,
+  "model": "gpt-3.5-turbo-0125",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"intent\":\"entity_query\",\"confidence\":0.85}",
+        "refusal": null,
+        "annotations": []
+      },
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 132,
+    "completion_tokens": 12,
+    "total_tokens": 144,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "service_tier": "default",
+  "system_fingerprint": null
+}
+2025/08/17 16:15:52 [OPENAI REQ] {"model":"gpt-3.5-turbo","messages":[{"role":"system","content":"Jawablah semua pertanyaan dalam Bahasa Indonesia, apapun pertanyaannya, termasuk sapaan, kata tunggal, atau pertanyaan dalam bahasa lain. Selalu balas dalam Bahasa Indonesia, jangan pernah gunakan bahasa lain. Jika pertanyaan sangat singkat atau hanya sapaan, tetap balas dalam Bahasa Indonesia. Jika pengguna menulis 'konfirmasi: ya/tidak' dalam prompt, anggap itu sebagai keputusan final."},{"role":"user","content":"Tampilkan daftar karyawan Supervisor"}]}
+2025/08/17 16:15:53 [OPENAI RESP] {
+  "id": "chatcmpl-C5TmTSGUXzHpkXjs0rESYLoCEDDHN",
+  "object": "chat.completion",
+  "created": 1755422153,
+  "model": "gpt-3.5-turbo-0125",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Maaf, saya tidak dapat memberikan informasi tersebut karena melibatkan data pribadi. Apakah ada yang bisa saya bantu?",
+        "refusal": null,
+        "annotations": []
+      },
+      "logprobs": null,
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 127,
+    "completion_tokens": 30,
+    "total_tokens": 157,
+    "prompt_tokens_details": {
+      "cached_tokens": 0,
+      "audio_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 0,
+      "audio_tokens": 0,
+      "accepted_prediction_tokens": 0,
+      "rejected_prediction_tokens": 0
+    }
+  },
+  "service_tier": "default",
+  "system_fingerprint": null
+}

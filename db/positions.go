@@ -5,18 +5,18 @@ import (
 )
 
 func CreatePosition(pos models.Position) error {
-	_, err := DB.Exec(`INSERT INTO positions (name) VALUES ($1)`, pos.Name)
+	_, err := ExecWithLog(`INSERT INTO positions (name) VALUES ($1)`, pos.Name)
 	return err
 }
 
 func GetPositionByID(id int) (models.Position, error) {
 	var pos models.Position
-	err := DB.QueryRow(`SELECT id, name FROM positions WHERE id = $1`, id).Scan(&pos.ID, &pos.Name)
+	err := QueryRowWithLog(`SELECT id, name FROM positions WHERE id = $1`, id).Scan(&pos.ID, &pos.Name)
 	return pos, err
 }
 
 func GetAllPositions() ([]models.Position, error) {
-	rows, err := DB.Query(`SELECT id, name FROM positions`)
+	rows, err := QueryWithLog(`SELECT id, name FROM positions`)
 	if err != nil {
 		return nil, err
 	}
@@ -33,11 +33,11 @@ func GetAllPositions() ([]models.Position, error) {
 }
 
 func UpdatePosition(pos models.Position) error {
-	_, err := DB.Exec(`UPDATE positions SET name=$1 WHERE id=$2`, pos.Name, pos.ID)
+	_, err := ExecWithLog(`UPDATE positions SET name=$1 WHERE id=$2`, pos.Name, pos.ID)
 	return err
 }
 
 func DeletePosition(id int) error {
-	_, err := DB.Exec(`DELETE FROM positions WHERE id=$1`, id)
+	_, err := ExecWithLog(`DELETE FROM positions WHERE id=$1`, id)
 	return err
 }

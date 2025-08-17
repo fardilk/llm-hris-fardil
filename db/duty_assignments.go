@@ -43,7 +43,7 @@ func CreateDutyAssignment(empID int, clientID sql.NullInt32, agenda string, star
 
 	// Check overlaps per employee
 	var exists bool
-	err = DB.QueryRow(`
+	err = QueryRowWithLog(`
 		SELECT EXISTS (
 			SELECT 1 FROM duty_assignments
 			WHERE employee_id = $1
@@ -64,7 +64,7 @@ func CreateDutyAssignment(empID int, clientID sql.NullInt32, agenda string, star
 		nullableClient = nil
 	}
 
-	_, err = DB.Exec(`
+	_, err = ExecWithLog(`
 		INSERT INTO duty_assignments (employee_id, client_id, agenda, start_date, end_date, is_unavailable)
 		VALUES ($1, $2, $3, $4, $5, $6)
 	`, empID, nullableClient, agenda, sd.Format("2006-01-02"), ed.Format("2006-01-02"), isUnavailable)
@@ -72,7 +72,44 @@ func CreateDutyAssignment(empID int, clientID sql.NullInt32, agenda string, star
 }
 
 func GetDutyAssignmentsByEmployee(empID int) ([]models.DutyAssignment, error) {
-	rows, err := DB.Query(`SELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable FROM duty_assignments WHERE employee_id=$1 ORDER BY start_date`, empID)
+	rows, err := QueryWithLog(`SELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable FROM duty_assignments WHERE employee_id=$1 ORDER BY start_date`, empID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []models.DutyAssignment
+	for rows.Next() {
+		var da models.DutyAssignment
+		var clientID sql.NullInt64
+		var isUnavailable bool
+		if err := rows.Scan(&da.ID, &da.EmployeeID, &clientID, &da.Agenda, &da.StartDate, &da.EndDate, &isUnavailable); err != nil {
+			return nil, err
+		}
+		if clientID.Valid {
+			v := int(clientID.Int64)
+			da.ClientID = &v
+		}
+		da.IsUnavailable = isUnavailable
+		list = append(list, da)
+	}
+	return list, nil
+}
+
+// GetDutyAssignmentsByEmployeeInWindow returns assignments for an employee overlapping the inclusive date window
+func GetDutyAssignmentsByEmployeeInWindow(empID int, startDate, endDate string) ([]models.DutyAssignment, error) {
+	if strings.TrimSpace(startDate) == "" {
+		return GetDutyAssignmentsByEmployee(empID)
+	}
+	if strings.TrimSpace(endDate) == "" {
+		endDate = startDate
+	}
+	rows, err := QueryWithLog(`
+		SELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable
+		FROM duty_assignments
+		WHERE employee_id=$1
+		AND daterange(start_date, end_date, '[]') && daterange($2::date, $3::date, '[]')
+		ORDER BY start_date
+	`, empID, startDate, endDate)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +133,7 @@ func GetDutyAssignmentsByEmployee(empID int) ([]models.DutyAssignment, error) {
 }
 
 func DeleteDutyAssignment(id int) error {
-	_, err := DB.Exec(`DELETE FROM duty_assignments WHERE id=$1`, id)
+	_, err := ExecWithLog(`DELETE FROM duty_assignments WHERE id=$1`, id)
 	return err
 }
 
@@ -108,8 +145,12 @@ func SeedDutyAssignmentsRandom(ratio float64) (int, int, error) {
 	if err := EnsureDutyAssignments(); err != nil {
 		return 0, 0, err
 	}
+	// Clear existing seeded data to avoid overlap constraint failures when reseeding
+	if _, err := ExecWithLog(`TRUNCATE TABLE duty_assignments RESTART IDENTITY`); err != nil {
+		return 0, 0, err
+	}
 	// Load employees with a client mapping
-	rows, err := DB.Query(`SELECT id, COALESCE(client_id, 0) FROM employees ORDER BY id`)
+	rows, err := QueryWithLog(`SELECT id, COALESCE(client_id, 0) FROM employees ORDER BY id`)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -180,19 +221,143 @@ func SeedDutyAssignmentsRandom(ratio float64) (int, int, error) {
 		}
 		assigned++
 	}
-	// Available (unavailable = false) single-day records
-	for i := nAssign; i < len(emps); i++ {
-		e := emps[i]
-		start := now.AddDate(0, 0, rand.Intn(7))
-		agenda := "Available for assignment"
-		if _, err := tx.Exec(ins, e.id, e.clientID, agenda, start.Format("2006-01-02"), start.Format("2006-01-02"), false); err != nil {
-			return assigned, available, err
-		}
-		available++
-	}
+	// Remaining employees are considered available (no rows needed)
+	available = len(emps) - assigned
 
 	if err := tx.Commit(); err != nil {
 		return 0, 0, err
 	}
 	return assigned, available, nil
+}
+
+// GetAvailableEmployees returns employees who are free for the inclusive date range (no overlaps with unavailable=true)
+func GetAvailableEmployees(startDate, endDate string, filters ...int) ([]models.Employee, error) {
+	// Backward compatible wrapper: if called with 2 args, use previous behavior
+	var deptID, posID *int
+	if len(filters) > 0 {
+		deptID = &filters[0]
+	}
+	if len(filters) > 1 {
+		posID = &filters[1]
+	}
+	_, err := time.Parse("2006-01-02", startDate)
+	if err != nil {
+		return nil, errors.New("invalid start_date format, expected YYYY-MM-DD")
+	}
+	if strings.TrimSpace(endDate) == "" {
+		endDate = startDate
+	}
+	_, err = time.Parse("2006-01-02", endDate)
+	if err != nil {
+		return nil, errors.New("invalid end_date format, expected YYYY-MM-DD")
+	}
+
+	query := `
+		SELECT e.id, e.name, e.age, e.department_id, e.position_id, e.client_id
+		FROM employees e
+		WHERE NOT EXISTS (
+			SELECT 1 FROM duty_assignments da
+			WHERE da.employee_id = e.id
+			AND da.is_unavailable = TRUE
+			AND daterange(da.start_date, da.end_date, '[]') && daterange($1::date, $2::date, '[]')
+		)`
+	args := []interface{}{startDate, endDate}
+	if deptID != nil && *deptID > 0 {
+		query += " AND e.department_id = $3"
+		args = append(args, *deptID)
+	}
+	if posID != nil && *posID > 0 {
+		if len(args) == 3 {
+			query += " AND e.position_id = $4"
+		} else {
+			query += " AND e.position_id = $3"
+		}
+		args = append(args, *posID)
+	}
+	query += " ORDER BY e.id"
+
+	rows, err := DB.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []models.Employee
+	for rows.Next() {
+		var e models.Employee
+		if err := rows.Scan(&e.ID, &e.Name, &e.Age, &e.DepartmentID, &e.PositionID, &e.ClientID); err != nil {
+			return nil, err
+		}
+		list = append(list, e)
+	}
+	return list, nil
+}
+
+// GetClientVisitStats returns total assignments and unique employees for a client within a date range
+func GetClientVisitStats(clientID int, startDate, endDate string) (int, int, error) {
+	_, err := time.Parse("2006-01-02", startDate)
+	if err != nil {
+		return 0, 0, errors.New("invalid start_date format, expected YYYY-MM-DD")
+	}
+	if strings.TrimSpace(endDate) == "" {
+		endDate = startDate
+	}
+	_, err = time.Parse("2006-01-02", endDate)
+	if err != nil {
+		return 0, 0, errors.New("invalid end_date format, expected YYYY-MM-DD")
+	}
+	var total, unique int
+	err = DB.QueryRow(`
+		SELECT COUNT(*) AS total, COUNT(DISTINCT employee_id) AS unique
+		FROM duty_assignments
+		WHERE is_unavailable = TRUE AND client_id = $1
+		AND daterange(start_date, end_date, '[]') && daterange($2::date, $3::date, '[]')
+	`, clientID, startDate, endDate).Scan(&total, &unique)
+	if err != nil {
+		return 0, 0, err
+	}
+	return total, unique, nil
+}
+
+// GetDutyAssignmentsInWindow returns all duty assignments that overlap the inclusive date window
+func GetDutyAssignmentsInWindow(startDate, endDate string) ([]models.DutyAssignment, error) {
+	if strings.TrimSpace(startDate) == "" {
+		return nil, errors.New("start_date is required")
+	}
+	if strings.TrimSpace(endDate) == "" {
+		endDate = startDate
+	}
+	// validate dates
+	if _, err := time.Parse("2006-01-02", startDate); err != nil {
+		return nil, errors.New("invalid start_date format, expected YYYY-MM-DD")
+	}
+	if _, err := time.Parse("2006-01-02", endDate); err != nil {
+		return nil, errors.New("invalid end_date format, expected YYYY-MM-DD")
+	}
+
+	rows, err := QueryWithLog(`
+		SELECT id, employee_id, client_id, agenda, start_date, end_date, is_unavailable
+		FROM duty_assignments
+		WHERE daterange(start_date, end_date, '[]') && daterange($1::date, $2::date, '[]')
+		ORDER BY start_date
+	`, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []models.DutyAssignment
+	for rows.Next() {
+		var da models.DutyAssignment
+		var clientID sql.NullInt64
+		var isUnavailable bool
+		if err := rows.Scan(&da.ID, &da.EmployeeID, &clientID, &da.Agenda, &da.StartDate, &da.EndDate, &isUnavailable); err != nil {
+			return nil, err
+		}
+		if clientID.Valid {
+			v := int(clientID.Int64)
+			da.ClientID = &v
+		}
+		da.IsUnavailable = isUnavailable
+		list = append(list, da)
+	}
+	return list, nil
 }

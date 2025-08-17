@@ -1,3 +1,72 @@
+# LLM HRIS Backend
+## Quick start (API)
+
+- Seed base data:
+    - POST /api/migrate/all
+    - POST /api/migrate/normalize-employee-names
+- Duty assignments table and seed:
+    - POST /api/migrate/duty_assignments
+    - POST /api/migrate/duty_assignments/seed
+
+### Example curls
+
+Note: default server port is 8000.
+
+- Seed all tables:
+    curl -X POST http://localhost:8000/api/migrate/all
+
+- Ensure duty_assignments and seed random data:
+    curl -X POST http://localhost:8000/api/migrate/duty_assignments
+    curl -X POST http://localhost:8000/api/migrate/duty_assignments/seed
+
+- Availability summary (today):
+    curl "http://localhost:8000/api/availability/summary"
+
+- Unavailable list for a date or range:
+    curl "http://localhost:8000/api/reports/unavailable?start_date=2025-01-20&end_date=2025-01-22"
+
+- Re-availability for an employee (fuzzy supported):
+    curl "http://localhost:8000/api/reports/reavailability?name=Budi%20Santoso"
+
+- Employees per client:
+    curl "http://localhost:8000/api/reports/employees-per-client"
+
+- Employees filtered by position/department/client:
+    curl "http://localhost:8000/api/employees?position=Supervisor"
+    curl "http://localhost:8000/api/employees?department=IT"
+    curl "http://localhost:8000/api/employees?client=PT%20Telkom"
+
+## Chat prompts (tested)
+
+Use POST /api/llm with body { "message": "..." }.
+Examples:
+
+
+### Employee Management
+1) Tambah 1 karyawan bernama Salsabila Putri, posisi: Staff, departemen: HR, client: PT Telkom, konfirmasi: ya
+2) Hitung total karyawan
+3) Tampilkan daftar karyawan Supervisor
+4) Tampilkan daftar karyawan departemen IT
+5) Kelompokkan karyawan per client
+6) Siapa saja yang tidak tersedia tanggal 2025-01-20 sampai 2025-01-22?
+7) Kapan Budi Santoso tersedia lagi?
+8) Verifikasi penugasan Budi Santoso minggu ini
+9) Daftar karyawan untuk client PT Telkom dalam rentang 2025-01-20 s/d 2025-01-30
+
+
+### Employee Assignment (chat prompts)
+
+Gunakan POST `/api/llm` dengan body `{ "message": "..." }`. Contoh prompt khusus penugasan karyawan:
+
+1) Buat penugasan atas nama Salsabila Putri, agenda: Onboarding, tanggal 2025-08-20 s/d 2025-08-22, client: PT Telkom, konfirmasi: ya
+2) Cek penugasan karyawan Salsabila Putri pada periode 2025-08-20 s/d 2025-08-22
+3) Daftar karyawan yang tersedia pada tanggal 2025-08-21
+4) Daftar karyawan yang tersedia pada periode 2025-08-20 s/d 2025-08-22
+5) Daftar karyawan yang sedang ditugaskan pada tanggal 2025-08-21
+6) Daftar karyawan yang sedang ditugaskan pada periode 2025-08-20 s/d 2025-08-22
+7) Kapan karyawan Salsabila Putri akan tersedia untuk diassign lagi?
+8) Daftar karyawan yang ditugaskan untuk client: PT Telkom pada periode 2025-08-20 s/d 2025-08-22
+
 [![GitHub Workflow Status (branch)](https://img.shields.io/github/actions/workflow/status/golang-migrate/migrate/ci.yaml?branch=master)](https://github.com/golang-migrate/migrate/actions/workflows/ci.yaml?query=branch%3Amaster)
 [![GoDoc](https://pkg.go.dev/badge/github.com/golang-migrate/migrate)](https://pkg.go.dev/github.com/golang-migrate/migrate/v4)
 [![Coverage Status](https://img.shields.io/coveralls/github/golang-migrate/migrate/master.svg)](https://coveralls.io/github/golang-migrate/migrate?branch=master)

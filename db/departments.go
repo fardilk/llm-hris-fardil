@@ -5,18 +5,18 @@ import (
 )
 
 func CreateDepartment(dep models.Department) error {
-	_, err := DB.Exec(`INSERT INTO departments (name) VALUES ($1)`, dep.Name)
+	_, err := ExecWithLog(`INSERT INTO departments (name) VALUES ($1)`, dep.Name)
 	return err
 }
 
 func GetDepartmentByID(id int) (models.Department, error) {
 	var dep models.Department
-	err := DB.QueryRow(`SELECT id, name FROM departments WHERE id = $1`, id).Scan(&dep.ID, &dep.Name)
+	err := QueryRowWithLog(`SELECT id, name FROM departments WHERE id = $1`, id).Scan(&dep.ID, &dep.Name)
 	return dep, err
 }
 
 func GetAllDepartments() ([]models.Department, error) {
-	rows, err := DB.Query(`SELECT id, name FROM departments`)
+	rows, err := QueryWithLog(`SELECT id, name FROM departments`)
 	if err != nil {
 		return nil, err
 	}
@@ -33,11 +33,11 @@ func GetAllDepartments() ([]models.Department, error) {
 }
 
 func UpdateDepartment(dep models.Department) error {
-	_, err := DB.Exec(`UPDATE departments SET name=$1 WHERE id=$2`, dep.Name, dep.ID)
+	_, err := ExecWithLog(`UPDATE departments SET name=$1 WHERE id=$2`, dep.Name, dep.ID)
 	return err
 }
 
 func DeleteDepartment(id int) error {
-	_, err := DB.Exec(`DELETE FROM departments WHERE id=$1`, id)
+	_, err := ExecWithLog(`DELETE FROM departments WHERE id=$1`, id)
 	return err
 }
