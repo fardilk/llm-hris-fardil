@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"log"
+	"os"
 
 	"github.com/fardilk/llm-hris-fardil/models"
 	_ "github.com/lib/pq"
@@ -11,14 +12,19 @@ import (
 var DB *sql.DB
 
 func InitDB() {
-	connStr := "host=localhost port=5432 user=postgres password=fardil123 dbname=hris_fardil sslmode=disable"
+	// use DATABASE_URL from environment
+	connStr := os.Getenv("DATABASE_URL")
+	if connStr == "" {
+		log.Fatal("DATABASE_URL not set")
+	}
+
 	var err error
 	DB, err = sql.Open("postgres", connStr)
 	if err != nil {
-		log.Fatal(err)
+		log.Fatal("failed to open DB:", err)
 	}
-	if err = DB.Ping(); err != nil {
-		log.Fatal(err)
+	if err := DB.Ping(); err != nil {
+		log.Fatal("failed to connect DB:", err)
 	}
 	// Ensure schema for new features
 	if err := ensureDutyAssignmentsSchema(); err != nil {
