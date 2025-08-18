@@ -12,25 +12,14 @@ import (
 	"github.com/fardilk/llm-hris-fardil/handler"
 )
 
-// CORS middleware to allow frontend access
-func enableCORS(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "https://hris-llm.fardil.com")
-		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next(w, r)
-	}
-}
+// global CORS applied via cors.go middleware
 
 func main() {
 	// Load .env file if present
 	_ = godotenv.Load()
+	mux := http.NewServeMux()
 	// Migration endpoint to seed all tables
-	http.HandleFunc("/api/migrate/all", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/migrate/all", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -42,9 +31,9 @@ func main() {
 		}
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("All tables seeded successfully"))
-	}))
+	})
 	// Migration endpoint to seed employees
-	http.HandleFunc("/api/migrate/employees", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/migrate/employees", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -56,23 +45,23 @@ func main() {
 		}
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("Employees seeded successfully"))
-	}))
+	})
 	// Initialize database connection
 	db.InitDB()
 
 	// LLM integration endpoint for prompt processing
-	http.HandleFunc("/api/llm", enableCORS(handler.HandleLLMPrompt))
+	mux.HandleFunc("/api/llm", handler.HandleLLMPrompt)
 
 	// API endpoint for prompt
-	http.HandleFunc("/api/prompt", enableCORS(handler.HandlePrompt))
+	mux.HandleFunc("/api/prompt", handler.HandlePrompt)
 
 	// Serve static files for SPA (frontend)
 	spaDir := "./frontend" // Change if the SPA is elsewhere
 	fs := http.FileServer(http.Dir(spaDir))
-	http.HandleFunc("/", enableCORS(fs.ServeHTTP))
+	mux.Handle("/", fs)
 
 	// CRUD API endpoints for employees
-	http.HandleFunc("/api/employees", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/employees", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			id := r.URL.Query().Get("id")
@@ -90,10 +79,10 @@ func main() {
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
-	}))
+	})
 
 	// CRUD API endpoints for departments
-	http.HandleFunc("/api/departments", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/departments", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			id := r.URL.Query().Get("id")
@@ -111,10 +100,10 @@ func main() {
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
-	}))
+	})
 
 	// CRUD API endpoints for positions
-	http.HandleFunc("/api/positions", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/positions", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			id := r.URL.Query().Get("id")
@@ -132,10 +121,10 @@ func main() {
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
-	}))
+	})
 
 	// CRUD API endpoints for clients
-	http.HandleFunc("/api/clients", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/clients", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			id := r.URL.Query().Get("id")
@@ -153,10 +142,10 @@ func main() {
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
-	}))
+	})
 
 	// CRUD API endpoints for projects
-	http.HandleFunc("/api/projects", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/projects", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			id := r.URL.Query().Get("id")
@@ -174,10 +163,10 @@ func main() {
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
-	}))
+	})
 
 	// CRUD API endpoints for employee_projects
-	http.HandleFunc("/api/employee_projects", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/employee_projects", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			employeeID := r.URL.Query().Get("employee_id")
@@ -196,10 +185,10 @@ func main() {
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
-	}))
+	})
 
 	// Duty assignments endpoints
-	http.HandleFunc("/api/duty_assignments", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/duty_assignments", func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
 		case http.MethodGet:
 			handler.GetDutyAssignmentsByEmployeeHandler(w, r)
@@ -210,10 +199,10 @@ func main() {
 		default:
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		}
-	}))
+	})
 
 	// Admin endpoint to normalize existing employee names
-	http.HandleFunc("/api/migrate/normalize-employee-names", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/migrate/normalize-employee-names", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -224,10 +213,10 @@ func main() {
 		}
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("Employee names normalized"))
-	}))
+	})
 
 	// Admin endpoint to ensure duty_assignments table/constraints exist
-	http.HandleFunc("/api/migrate/duty_assignments", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/migrate/duty_assignments", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -238,10 +227,10 @@ func main() {
 		}
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte("duty_assignments ensured"))
-	}))
+	})
 
 	// Admin endpoint to seed duty_assignments randomly
-	http.HandleFunc("/api/migrate/duty_assignments/seed", enableCORS(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/migrate/duty_assignments/seed", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -256,22 +245,20 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprintf(w, `{"assigned": %d, "available": %d}`, assigned, available)
-	}))
+	})
 
 	// Availability and reports endpoints
-	http.HandleFunc("/api/availability", enableCORS(handler.GetAvailabilityHandler))
-	http.HandleFunc("/api/availability/summary", enableCORS(handler.GetAvailabilitySummaryHandler))
-	http.HandleFunc("/api/reports/client-visits", enableCORS(handler.GetClientVisitsHandler))
-	http.HandleFunc("/api/reports/employees-per-client", enableCORS(handler.GetEmployeesPerClientReport))
-	http.HandleFunc("/api/reports/unavailable", enableCORS(handler.GetUnavailableEmployees))
-	http.HandleFunc("/api/reports/reavailability", enableCORS(handler.GetReavailability))
+	mux.HandleFunc("/api/availability", handler.GetAvailabilityHandler)
+	mux.HandleFunc("/api/availability/summary", handler.GetAvailabilitySummaryHandler)
+	mux.HandleFunc("/api/reports/client-visits", handler.GetClientVisitsHandler)
+	mux.HandleFunc("/api/reports/employees-per-client", handler.GetEmployeesPerClientReport)
+	mux.HandleFunc("/api/reports/unavailable", handler.GetUnavailableEmployees)
+	mux.HandleFunc("/api/reports/reavailability", handler.GetReavailability)
 
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8000"
 	}
-	log.Printf("Server running on port %s", port)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	log.Printf("Server running on 127.0.0.1:%s", port)
+	log.Fatal(http.ListenAndServe("127.0.0.1:"+port, cors(mux)))
 }
-
-
